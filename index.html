@@ -2,1639 +2,1025 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HubDash</title>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Nightstand">
+<meta name="theme-color" content="#0a0c10">
+<link rel="manifest" href="manifest.json">
+<title>Nightstand Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet">
 <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
 
-:root {
-  --bg: #f4f6f9;
-  --surface: #ffffff;
-  --surface2: #f0f2f5;
-  --border: #d0d7de;
-  --border2: #e1e4e8;
-  --text: #1a1f2e;
-  --text-dim: #57606a;
-  --text-muted: #9198a1;
-  --accent: #0969da;
-  --accent-dim: rgba(9,105,218,0.08);
-  --accent-dim2: rgba(9,105,218,0.14);
-  --green: #1a7f37;
-  --green-dim: rgba(26,127,55,0.1);
-  --yellow: #9a6700;
-  --yellow-dim: rgba(154,103,0,0.1);
-  --red: #d1242f;
-  --red-dim: rgba(209,36,47,0.1);
-  --purple: #8250df;
-  --orange: #bc4c00;
-  --orange-dim: rgba(188,76,0,0.08);
-  --status-h: 64px;
-  --topbar-h: 52px;
-  --sidebar-w: 240px;
-  --radius: 8px;
-  --radius-lg: 12px;
-}
+  :root {
+    --bg: #0a0c10;
+    --text: #ffffff;
+    --dim-text: #c8cdd8;
+    --accent: #4a9eff;
+    --card: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.07);
+    --opacity: 1;
+  }
 
-html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'Syne', sans-serif;
-  display: flex;
-  flex-direction: column;
-}
+  body.dimmed {
+    --opacity: 0.18;
+    --alert-opacity: 0.8;
+  }
 
-/* TOPBAR */
-#topbar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  height: var(--topbar-h);
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 20px; flex-shrink: 0; z-index: 50;
-}
-.app-logo { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.5px; }
-.app-logo span { color: var(--accent); }
-.user-badge {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 20px; padding: 4px 12px 4px 6px;
-  font-size: 0.78rem; font-family: 'JetBrains Mono', monospace; color: var(--text-dim);
-}
-.user-avatar {
-  width: 22px; height: 22px; border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--purple));
-  display: flex; align-items: center; justify-content: center;
-  font-size: 0.6rem; font-weight: 800; color: #fff; flex-shrink: 0;
-}
-.btn-signout {
-  background: none; border: 1px solid var(--border); color: var(--text-dim);
-  border-radius: 6px; padding: 4px 10px; font-size: 0.72rem;
-  font-family: 'JetBrains Mono', monospace; cursor: pointer; transition: all 0.15s;
-}
-.btn-signout:hover { border-color: var(--red); color: var(--red); }
+  /* Dim everything except the rain/storm heads-up */
+  .container > *,
+  .unit-toggle {
+    transition: opacity 0.8s ease;
+    opacity: var(--opacity);
+  }
 
-/* WORKSPACE */
-#workspace { flex: 1; display: flex; overflow: hidden; padding-bottom: var(--status-h); }
+  /* Heads-up banner (stays readable while dimmed) */
+  .alert-banner {
+    display: none;
+    margin: 1rem auto 0;
+    padding: 0.5rem 1.4rem;
+    border-radius: 14px;
+    border: 1px solid;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    font-size: clamp(1.1rem, 3.2vw, 1.9rem);
+    letter-spacing: 0.04em;
+    max-width: 92%;
+  }
+  .alert-banner.show { display: inline-block; }
+  .alert-banner.storm {
+    color: #ffb454;
+    border-color: rgba(255,180,84,0.55);
+    background: rgba(255,180,84,0.09);
+  }
+  .alert-banner.rain {
+    color: #8fd0ff;
+    border-color: rgba(143,208,255,0.45);
+    background: rgba(143,208,255,0.08);
+  }
+  .container > #alertBanner { opacity: var(--alert-opacity, 1); }
 
-/* SIDEBAR */
-#sidebar {
-  width: var(--sidebar-w); background: var(--surface);
-  border-right: 1px solid var(--border);
-  display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
-}
-.sidebar-section-label {
-  font-size: 0.62rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 1.8px; color: var(--text-muted); padding: 14px 14px 6px;
-}
-#project-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
-#project-list::-webkit-scrollbar { width: 4px; }
-#project-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-.project-item {
-  display: flex; align-items: center; gap: 9px;
-  padding: 8px 10px; border-radius: var(--radius);
-  cursor: pointer; transition: all 0.12s;
-  border: 1px solid transparent; margin-bottom: 2px;
-}
-.project-item:hover { background: var(--surface2); }
-.project-item.active { background: var(--accent-dim2); border-color: rgba(9,105,218,0.2); }
-.project-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--border); flex-shrink: 0; transition: background 0.15s;
-}
-.project-item.active .project-dot,
-.project-item:hover .project-dot { background: var(--accent); }
-.project-item.pages .project-dot { background: var(--green); }
-.project-item.active.pages .project-dot { background: var(--green); box-shadow: 0 0 5px var(--green); }
-.project-name {
-  font-size: 0.85rem; font-weight: 600; color: var(--text-dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
-}
-.project-item.active .project-name { color: var(--accent); }
-.project-private-badge {
-  font-size: 0.58rem; font-family: 'JetBrains Mono', monospace;
-  background: var(--border2); color: var(--text-muted);
-  border-radius: 4px; padding: 1px 5px; flex-shrink: 0;
-}
-.sidebar-manage { border-top: 1px solid var(--border2); padding: 8px; }
-.btn-new-project {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  padding: 9px 10px; background: none; border: 1px dashed var(--border);
-  border-radius: var(--radius); cursor: pointer;
-  font-family: 'Syne', sans-serif; font-size: 0.82rem; font-weight: 700;
-  color: var(--text-muted); transition: all 0.15s; text-align: left;
-}
-.btn-new-project:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
-.btn-new-project .plus {
-  width: 18px; height: 18px; border-radius: 50%; background: var(--surface2);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1rem; line-height: 1; flex-shrink: 0; transition: background 0.15s;
-}
-.btn-new-project:hover .plus { background: var(--accent-dim2); }
+  /* subtle star-like background dots */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 15%, rgba(255,255,255,0.1) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 80%, rgba(255,255,255,0.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 60%, rgba(255,255,255,0.08) 0%, transparent 100%),
+      radial-gradient(1px 1px at 10% 65%, rgba(255,255,255,0.1) 0%, transparent 100%);
+    pointer-events: none;
+  }
 
-/* MAIN */
-#main { flex: 1; overflow-y: auto; padding: 24px; }
-#main::-webkit-scrollbar { width: 6px; }
-#main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .container {
+    text-align: center;
+    padding: 2rem;
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+    max-width: 900px;
+    width: 100%;
+  }
 
-/* WELCOME */
-#view-welcome { display: flex; align-items: center; justify-content: center; height: 100%; text-align: center; }
-.welcome-inner { max-width: 360px; }
-.welcome-icon { font-size: 3rem; margin-bottom: 16px; }
-.welcome-title { font-size: 1.3rem; font-weight: 800; margin-bottom: 8px; }
-.welcome-sub { font-size: 0.85rem; color: var(--text-dim); line-height: 1.6; }
+  /* TIME */
+  .time {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 100;
+    font-size: clamp(5rem, 22vw, 16rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-shadow: 0 0 80px rgba(74,158,255,0.15);
+  }
 
-/* PROJECT HEADER */
-#view-project { display: none; }
-.project-header {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  margin-bottom: 24px; gap: 16px;
-}
-.project-header-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px; }
-.project-header-meta {
-  font-size: 0.78rem; color: var(--text-dim);
-  font-family: 'JetBrains Mono', monospace; margin-top: 4px;
-}
-.project-header-meta a { color: var(--accent); text-decoration: none; }
-.project-header-meta a:hover { text-decoration: underline; }
-.project-header-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+  .time .colon {
+    opacity: 1;
+    transition: opacity 0.1s;
+    display: inline-block;
+  }
 
-/* TABS */
-.tab-bar { display: flex; border-bottom: 2px solid var(--border2); margin-bottom: 24px; }
-.tab {
-  padding: 8px 18px; font-size: 0.85rem; font-weight: 700;
-  color: var(--text-muted); cursor: pointer;
-  border-bottom: 2px solid transparent; margin-bottom: -2px;
-  transition: all 0.15s; display: flex; align-items: center; gap: 7px;
-}
-.tab:hover { color: var(--text); }
-.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
+  .time .seconds {
+    font-size: 0.28em;
+    font-weight: 200;
+    vertical-align: super;
+    color: var(--dim-text);
+    letter-spacing: 0.05em;
+    margin-left: 0.1em;
+    display: inline-block;
+    width: 1.6em;
+    text-align: left;
+  }
 
-/* CARDS */
-.card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 20px; margin-bottom: 16px;
-}
-.card-title {
-  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 16px;
-}
+  .ampm {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 200;
+    font-size: clamp(1.2rem, 4vw, 2.5rem);
+    color: var(--dim-text);
+    letter-spacing: 0.15em;
+    margin-top: 0.5rem;
+    text-transform: uppercase;
+  }
 
-/* PUBLISH */
-.publish-intro {
-  font-size: 0.88rem; color: var(--text-dim); line-height: 1.6; margin-bottom: 20px;
-}
-.drop-zone {
-  border: 2px dashed var(--border); border-radius: var(--radius-lg);
-  padding: 36px 28px; text-align: center; cursor: pointer;
-  transition: all 0.2s; background: var(--bg);
-}
-.drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
-.drop-zone-icon { font-size: 2.2rem; margin-bottom: 10px; }
-.drop-zone-text { font-size: 0.9rem; font-weight: 700; color: var(--text-dim); }
-.drop-zone-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 5px; font-family: 'JetBrains Mono', monospace; }
-.file-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.file-chip {
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 6px; padding: 7px 12px;
-  font-size: 0.8rem; font-family: 'JetBrains Mono', monospace;
-}
-.file-chip-name { color: var(--accent); }
-.file-chip-size { color: var(--text-muted); font-size: 0.72rem; }
-.file-chip-remove { cursor: pointer; color: var(--text-muted); padding: 0 2px; font-size: 1.1rem; line-height: 1; }
-.file-chip-remove:hover { color: var(--red); }
+  /* DATE */
+  .date {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 200;
+    font-size: clamp(1rem, 3.5vw, 2rem);
+    color: var(--dim-text);
+    letter-spacing: 0.08em;
+    margin-top: 0.6rem;
+    text-transform: uppercase;
+  }
 
-/* ADVANCED TOGGLE */
-.advanced-toggle {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 0.78rem; color: var(--text-muted);
-  cursor: pointer; margin: 14px 0 0;
-  user-select: none; width: fit-content;
-}
-.advanced-toggle:hover { color: var(--text-dim); }
-.advanced-caret { transition: transform 0.2s; display: inline-block; }
-.advanced-caret.open { transform: rotate(90deg); }
-.advanced-panel {
-  display: none; margin-top: 14px;
-  background: var(--bg); border: 1px solid var(--border2);
-  border-radius: var(--radius); padding: 16px;
-}
-.advanced-panel.open { display: block; }
+  /* DIVIDER */
+  .divider {
+    width: 60px;
+    height: 1px;
+    background: var(--border);
+    margin: 2rem auto;
+  }
 
-/* RESTORE BANNER */
-.restore-banner {
-  display: none;
-  background: var(--orange-dim);
-  border: 1px solid rgba(188,76,0,0.2);
-  border-radius: var(--radius-lg);
-  padding: 16px 18px; margin-bottom: 16px;
-  align-items: center; gap: 14px;
-}
-.restore-banner.visible { display: flex; animation: fadeIn 0.4s ease; }
-.restore-banner-icon { font-size: 1.4rem; flex-shrink: 0; }
-.restore-banner-text { flex: 1; }
-.restore-banner-title { font-size: 0.9rem; font-weight: 700; color: var(--orange); margin-bottom: 2px; }
-.restore-banner-sub { font-size: 0.78rem; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
-.btn-restore {
-  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem;
-  background: var(--orange-dim); color: var(--orange);
-  border: 1px solid rgba(188,76,0,0.25); border-radius: 6px;
-  padding: 8px 14px; cursor: pointer; transition: all 0.15s;
-  white-space: nowrap; flex-shrink: 0;
-}
-.btn-restore:hover { background: rgba(188,76,0,0.15); }
-.btn-restore:disabled { opacity: 0.4; cursor: not-allowed; }
+  /* WEATHER */
+  .weather-section {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: clamp(1rem, 4vw, 3rem);
+    flex-wrap: wrap;
+  }
 
-/* SNAPSHOT HISTORY */
-.snapshot-item {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border: 1px solid var(--border2);
-  border-radius: var(--radius); margin-bottom: 6px; background: var(--surface2);
-}
-.snapshot-info { flex: 1; }
-.snapshot-file { font-size: 0.85rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent); }
-.snapshot-when { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+  .weather-current {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    cursor: pointer;
+    padding: 0.6rem 1rem;
+    border-radius: 16px;
+    border: 1px solid transparent;
+    transition: border-color 0.3s, background 0.3s;
+  }
 
-/* BRANCH LIST */
-.branch-item {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border: 1px solid var(--border2);
-  border-radius: var(--radius); margin-bottom: 6px; background: var(--surface2);
-}
-.branch-name { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
-.branch-default-badge {
-  font-size: 0.62rem; background: var(--green-dim); color: var(--green);
-  border: 1px solid rgba(26,127,55,0.25); padding: 2px 7px; border-radius: 10px;
-}
+  .weather-current:hover,
+  .weather-current:active {
+    border-color: rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.03);
+  }
 
-/* NEW PROJECT */
-#view-new-project { display: none; }
-.new-project-title { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 4px; }
-.new-project-sub { font-size: 0.82rem; color: var(--text-dim); margin-bottom: 24px; }
+  .weather-current .tap-hint {
+    font-size: clamp(0.5rem, 1.2vw, 0.65rem);
+    color: rgba(107,114,128,0.35);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 0.2rem;
+  }
 
-/* FORM */
-.form-group { margin-bottom: 14px; }
-.form-label {
-  display: block; font-size: 0.77rem; font-weight: 700; color: var(--text-dim);
-  margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px;
-}
-.form-input {
-  width: 100%; background: var(--bg); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 9px 12px; color: var(--text);
-  font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;
-  transition: border-color 0.15s; outline: none;
-}
-.form-input:focus { border-color: var(--accent); }
-.form-input::placeholder { color: var(--text-muted); }
-.form-hint { font-size: 0.71rem; color: var(--text-muted); margin-top: 5px; font-family: 'JetBrains Mono', monospace; }
+  /* Radar overlay */
+  #radarOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,12,16,0.97);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
 
-/* BUTTONS */
-.btn {
-  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem;
-  border: none; border-radius: 6px; padding: 8px 16px;
-  cursor: pointer; transition: all 0.15s;
-  display: inline-flex; align-items: center; gap: 6px;
-}
-.btn-primary { background: var(--accent); color: #fff; }
-.btn-primary:hover { background: #0558b6; }
-.btn-publish { background: var(--green); color: #fff; font-size: 0.92rem; padding: 11px 24px; }
-.btn-publish:hover { background: #156d2f; }
-.btn-publish:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
-.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
-.btn-success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(26,127,55,0.25); }
-.btn-success:hover { background: rgba(26,127,55,0.18); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-sm { padding: 4px 10px; font-size: 0.75rem; }
+  #radarOverlay.visible {
+    opacity: var(--opacity);
+    pointer-events: all;
+  }
 
-/* STATUS BAR */
-#status-bar {
-  position: fixed; bottom: 0; left: 0; right: 0;
-  height: var(--status-h); background: var(--surface);
-  border-top: 1px solid var(--border);
-  display: flex; align-items: center;
-  padding: 0 20px; gap: 16px; z-index: 100;
-}
-.status-project-name {
-  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 1px; color: var(--text-muted);
-  font-family: 'JetBrains Mono', monospace; flex-shrink: 0;
-}
-.status-divider { width: 1px; height: 28px; background: var(--border2); flex-shrink: 0; }
-#status-indicator { display: flex; align-items: center; gap: 10px; flex: 1; }
-.status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.status-dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); }
-.status-dot.building { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); animation: pulse 1.2s ease infinite alternate; }
-.status-dot.failed { background: var(--red); box-shadow: 0 0 6px var(--red); }
-.status-dot.none { background: var(--border); }
-@keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
-.status-text { font-size: 0.82rem; font-weight: 700; color: var(--text); }
-.status-meta { font-size: 0.72rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
-.status-url { font-family: 'JetBrains Mono', monospace; color: var(--accent); text-decoration: none; font-size: 0.74rem; }
-.status-url:hover { text-decoration: underline; }
-.status-tip {
-  font-size: 0.75rem; color: var(--accent); font-family: 'JetBrains Mono', monospace;
-  background: var(--accent-dim); border: 1px solid rgba(9,105,218,0.15);
-  border-radius: 6px; padding: 5px 10px; animation: fadeIn 0.4s ease;
-}
+  #radarContainer {
+    width: min(96vw, 960px);
+    height: min(72vh, 580px);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #e8e8e8;
+  }
 
-/* DRAFT DESTINATION TOGGLE */
-.dest-toggle {
-  display: flex; gap: 0; margin-bottom: 20px;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  overflow: hidden; background: var(--bg);
-}
-.dest-btn {
-  flex: 1; padding: 9px 14px; font-family: 'Syne', sans-serif;
-  font-size: 0.82rem; font-weight: 700; cursor: pointer;
-  border: none; background: none; color: var(--text-muted);
-  transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px;
-}
-.dest-btn.active { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
-.dest-btn.live.active { color: var(--green); }
-.dest-btn.draft.active { color: var(--accent); }
+  .radar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    align-items: center;
+  }
 
-.draft-url-bar {
-  display: none; align-items: center; gap: 10px;
-  background: var(--accent-dim); border: 1px solid rgba(9,105,218,0.15);
-  border-radius: var(--radius); padding: 10px 14px; margin-bottom: 16px;
-  font-size: 0.8rem; color: var(--text-dim); font-family: 'JetBrains Mono', monospace;
-}
-.draft-url-bar.visible { display: flex; }
-.draft-url-bar a { color: var(--accent); text-decoration: none; font-weight: 700; }
-.draft-url-bar a:hover { text-decoration: underline; }
+  #radarTimestamp {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    line-height: 1.15;
+    color: var(--text);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-align: center;
+  }
 
-.btn-make-live {
-  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem;
-  background: var(--accent); color: #fff;
-  border: none; border-radius: 6px; padding: 10px 20px;
-  cursor: pointer; transition: all 0.15s;
-  display: inline-flex; align-items: center; gap: 8px;
-}
-.btn-make-live:hover { background: #0558b6; }
-.btn-make-live:disabled { opacity: 0.4; cursor: not-allowed; }
+  .radar-label {
+    font-size: 0.7rem;
+    color: rgba(107,114,128,0.5);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
 
-/* SIDEBAR MANAGE BUTTONS */
-.manage-btn {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  padding: 8px 10px; background: none; border: 1px solid transparent;
-  border-radius: var(--radius); cursor: pointer;
-  font-family: 'Syne', sans-serif; font-size: 0.82rem; font-weight: 700;
-  color: var(--text-muted); transition: all 0.15s; text-align: left;
-  margin-bottom: 4px;
-}
-.manage-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
-.manage-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.manage-btn.active-feature { color: var(--green); }
-.manage-btn.active-feature:hover { color: var(--green); background: var(--green-dim); border-color: rgba(26,127,55,0.2); }
-.manage-btn.danger { color: var(--text-muted); }
-.manage-btn.danger:hover:not(:disabled) { background: var(--red-dim); color: var(--red); border-color: rgba(209,36,47,0.2); }
-.manage-btn-icon { font-size: 0.95rem; width: 18px; text-align: center; flex-shrink: 0; }
+  .current-temp {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 200;
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    color: var(--text);
+    line-height: 1;
+  }
 
-/* DELETE VIEW */
-#view-delete { display: none; }
-.delete-header { margin-bottom: 24px; }
-.delete-title { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px; color: var(--red); margin-bottom: 4px; }
-.delete-sub { font-size: 0.85rem; color: var(--text-dim); }
-.danger-card {
-  background: var(--red-dim); border: 1px solid rgba(209,36,47,0.25);
-  border-radius: var(--radius-lg); padding: 20px; margin-bottom: 16px;
-}
-.danger-warning { font-size: 0.88rem; line-height: 1.6; color: var(--text); margin-bottom: 16px; }
-.danger-warning strong { color: var(--red); }
-.delete-confirm-label { font-size: 0.82rem; color: var(--text-dim); margin-bottom: 8px; display: block; }
-.delete-confirm-label code {
-  background: rgba(209,36,47,0.1); color: var(--red);
-  padding: 1px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.85em;
-}
-.btn-delete-confirm {
-  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.88rem;
-  background: var(--red); color: #fff;
-  border: none; border-radius: 6px; padding: 10px 20px;
-  cursor: pointer; transition: all 0.15s;
-  display: inline-flex; align-items: center; gap: 8px; margin-top: 16px;
-}
-.btn-delete-confirm:hover:not(:disabled) { background: #a81c26; }
-.btn-delete-confirm:disabled { opacity: 0.35; cursor: not-allowed; }
+  .current-desc {
+    font-size: clamp(0.75rem, 2vw, 1rem);
+    color: var(--dim-text);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
 
-/* MISC */
-.empty-state { text-align: center; padding: 36px 20px; color: var(--text-muted); }
-.empty-state-icon { font-size: 2.2rem; margin-bottom: 10px; }
-.empty-state-text { font-size: 0.88rem; }
-.divider { border: none; border-top: 1px solid var(--border2); margin: 18px 0; }
-.flex { display: flex; } .gap-2 { gap: 8px; } .items-center { align-items: center; }
+  .current-feels {
+    font-size: clamp(0.65rem, 1.5vw, 0.85rem);
+    color: rgba(107,114,128,0.7);
+    letter-spacing: 0.06em;
+  }
 
-/* TOAST */
-#toast-container {
-  position: fixed; bottom: calc(var(--status-h) + 12px); right: 20px;
-  display: flex; flex-direction: column; gap: 8px; z-index: 9999;
-}
-.toast {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 11px 16px; font-size: 0.83rem;
-  min-width: 230px; max-width: 380px;
-  display: flex; align-items: center; gap: 10px;
-  animation: slideIn 0.25s ease; box-shadow: 0 6px 20px rgba(0,0,0,0.12);
-}
-.toast.success { border-left: 3px solid var(--green); }
-.toast.error   { border-left: 3px solid var(--red); }
-.toast.info    { border-left: 3px solid var(--accent); }
-@keyframes slideIn { from { transform: translateX(120%); opacity:0; } to { transform: translateX(0); opacity:1; } }
-@keyframes fadeIn  { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+  /* Forecast cards */
+  .forecast-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.7rem;
+  }
 
-/* SPINNER */
-.spinner {
-  display: inline-block; width: 13px; height: 13px;
-  border: 2px solid var(--border); border-top-color: var(--accent);
-  border-radius: 50%; animation: spin 0.6s linear infinite;
-  vertical-align: middle; flex-shrink: 0;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
+  .forecast {
+    display: flex;
+    gap: clamp(0.5rem, 2vw, 1.2rem);
+  }
 
-/* LOGIN */
-#login-screen {
-  position: fixed; inset: 0; display: flex;
-  align-items: center; justify-content: center; background: var(--bg);
-  background-image:
-    radial-gradient(ellipse at 30% 20%, rgba(9,105,218,0.07) 0%, transparent 50%),
-    radial-gradient(ellipse at 70% 80%, rgba(130,80,223,0.05) 0%, transparent 50%);
-  z-index: 200;
-}
-.login-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 40px; width: 100%; max-width: 420px;
-  box-shadow: 0 16px 48px rgba(0,0,0,0.12);
-}
-.login-logo { font-size: 1.8rem; font-weight: 800; letter-spacing: -1px; margin-bottom: 6px; }
-.login-logo span { color: var(--accent); }
-.login-subtitle { font-size: 0.82rem; color: var(--text-dim); margin-bottom: 28px; line-height: 1.5; }
-.token-steps {
-  background: var(--bg); border: 1px solid var(--border2); border-radius: var(--radius);
-  padding: 14px 16px; margin-bottom: 20px; font-size: 0.78rem;
-  color: var(--text-dim); font-family: 'JetBrains Mono', monospace; line-height: 1.9;
-}
-.token-steps a { color: var(--accent); text-decoration: none; }
-.token-steps a:hover { text-decoration: underline; }
+  .forecast-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: clamp(0.6rem, 2vw, 1rem) clamp(0.8rem, 2.5vw, 1.4rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 70px;
+  }
+
+  .forecast-day {
+    font-size: clamp(0.6rem, 1.5vw, 0.75rem);
+    color: var(--dim-text);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-weight: 400;
+  }
+
+  .forecast-icon {
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    line-height: 1;
+  }
+
+  .forecast-temps {
+    display: flex;
+    gap: 0.4rem;
+    align-items: baseline;
+  }
+
+  .forecast-high {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    font-size: clamp(0.9rem, 2vw, 1.2rem);
+    color: var(--text);
+  }
+
+  .forecast-low {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 200;
+    font-size: clamp(0.75rem, 1.5vw, 1rem);
+    color: var(--dim-text);
+  }
+
+  /* Status / location line */
+  .status {
+    margin-top: 1.5rem;
+    margin-bottom: 3.5rem;
+    font-size: clamp(0.9rem, 2.5vw, 1.3rem);
+    color: rgba(210,215,230,0.9);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .dim-hint {
+    margin-top: 0.4rem;
+    font-size: clamp(0.55rem, 1.2vw, 0.7rem);
+    color: rgba(107,114,128,0.3);
+    letter-spacing: 0.08em;
+  }
+
+  body.dimmed .dim-hint {
+    opacity: 0;
+  }
+
+  .weather-error {
+    font-size: clamp(0.7rem, 1.8vw, 0.9rem);
+    color: rgba(107,114,128,0.6);
+    letter-spacing: 0.05em;
+  }
+
+  .sun-times {
+    text-align: center;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 200;
+    font-size: clamp(0.8rem, 2vw, 1.1rem);
+    color: var(--dim-text);
+    letter-spacing: 0.08em;
+  }
+
+  /* Unit toggle */
+  .unit-toggle {
+    position: fixed;
+    top: 1.2rem;
+    right: 1.5rem;
+    font-size: 0.75rem;
+    color: rgba(107,114,128,0.4);
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+    transition: color 0.3s, border-color 0.3s;
+    z-index: 10;
+  }
+  .unit-toggle:hover { color: var(--dim-text); border-color: rgba(255,255,255,0.15); }
 </style>
 </head>
 <body>
 
-<!-- LOGIN -->
-<div id="login-screen">
-  <div class="login-card">
-    <div class="login-logo">Hub<span>Dash</span></div>
-    <div class="login-subtitle">A simpler GitHub interface. Just the stuff you actually need.</div>
-    <div class="token-steps">
-      To get a token:<br>
-      1. Go to <a href="https://github.com/settings/tokens/new" target="_blank">github.com/settings/tokens/new</a><br>
-      2. Give it a name (e.g. "HubDash")<br>
-      3. Check: <strong>repo</strong> and <strong>workflow</strong><br>
-      4. Click Generate → paste below
-    </div>
-    <div class="form-group">
-      <label class="form-label">Personal Access Token</label>
-      <input type="password" id="token-input" class="form-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-      <div class="form-hint">Stored only in your browser. Never sent anywhere except GitHub.</div>
-    </div>
-    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="doLogin()">
-      Connect to GitHub →
-    </button>
-    <div id="login-error" style="color:var(--red);font-size:0.8rem;margin-top:10px;display:none"></div>
+<div id="radarOverlay">
+  <div id="radarContainer"></div>
+  <div class="radar-footer">
+    <span id="radarTimestamp"></span>
+    <span class="radar-label">Map © OpenStreetMap · Radar © LibreWXR · Tap anywhere to close</span>
   </div>
 </div>
 
-<!-- MAIN APP -->
-<div id="main-app" style="display:none;flex-direction:column;height:100%">
+<div class="unit-toggle" id="unitToggle" title="Switch °F / °C">°F</div>
 
-  <div id="topbar">
-    <div class="app-logo">Hub<span>Dash</span></div>
-    <div class="flex items-center gap-2">
-      <div class="user-badge">
-        <div class="user-avatar" id="avatar-initials">?</div>
-        <span id="username-display">...</span>
-      </div>
-      <button class="btn-signout" onclick="doSignout()">Sign out</button>
-    </div>
+<div class="container">
+  <div class="time" id="time">12:00</div>
+  <div class="ampm" id="ampm">AM</div>
+  <div class="date" id="date">Loading...</div>
+  <div class="alert-banner" id="alertBanner"></div>
+
+  <div class="divider"></div>
+
+  <div class="weather-section" id="weatherSection">
+    <div class="weather-error" id="weatherStatus">Requesting location…</div>
   </div>
 
-  <div id="workspace">
-
-    <div id="sidebar">
-      <div class="sidebar-section-label">Projects</div>
-      <div id="project-list">
-        <div class="empty-state" style="padding:20px"><div class="spinner"></div></div>
-      </div>
-      <div class="sidebar-manage">
-        <div class="sidebar-section-label" style="padding:0 4px 8px">Manage</div>
-        <button class="btn-new-project" onclick="showNewProject()" style="margin-bottom:6px">
-          <span class="plus">+</span> New Project
-        </button>
-        <button class="manage-btn" id="btn-enable-drafts" onclick="toggleDrafts()" disabled>
-          <span class="manage-btn-icon">✏️</span>
-          <span id="drafts-btn-label">Enable Drafts</span>
-        </button>
-        <button class="manage-btn danger" id="btn-delete-project" onclick="showDeleteProject()" disabled>
-          <span class="manage-btn-icon">🗑️</span>
-          Delete Project
-        </button>
-      </div>
-    </div>
-
-    <div id="main">
-
-      <!-- Welcome -->
-      <div id="view-welcome">
-        <div class="welcome-inner">
-          <div class="welcome-icon">👈</div>
-          <div class="welcome-title">Select a Project</div>
-          <div class="welcome-sub">Choose a project from the sidebar to publish files and manage your site.</div>
-        </div>
-      </div>
-
-      <!-- Project Detail -->
-      <div id="view-project">
-
-        <div class="project-header">
-          <div>
-            <div class="project-header-title" id="proj-title">—</div>
-            <div class="project-header-meta" id="proj-meta">—</div>
-          </div>
-          <div class="project-header-actions">
-            <a id="proj-gh-link" href="#" target="_blank" class="btn btn-secondary btn-sm">GitHub ↗</a>
-            <a id="proj-live-link" href="#" target="_blank" class="btn btn-success btn-sm" style="display:none">View Live Site ↗</a>
-          </div>
-        </div>
-
-        <div class="tab-bar">
-          <div class="tab active" onclick="switchTab('publish')" id="tab-publish">🚀 Publish to Site</div>
-        </div>
-
-        <!-- PUBLISH TAB -->
-        <div class="tab-panel active" id="panel-publish">
-
-          <!-- Restore banner -->
-          <div class="restore-banner" id="restore-banner">
-            <div class="restore-banner-icon">💾</div>
-            <div class="restore-banner-text">
-              <div class="restore-banner-title">Previous version saved</div>
-              <div class="restore-banner-sub" id="restore-banner-sub">Your last files were backed up before this update.</div>
-            </div>
-            <button class="btn-restore" id="btn-restore" onclick="doRestore()">↩ Undo — Go Back</button>
-          </div>
-
-          <!-- Draft destination toggle (only shown when drafts enabled) -->
-          <div id="dest-toggle-wrap" style="display:none">
-            <div class="draft-url-bar" id="draft-url-bar">
-              <span>✏️ Draft preview:</span>
-              <a id="draft-url-link" href="#" target="_blank">—</a>
-              <span style="color:var(--text-muted)">· Not visible on your live site</span>
-            </div>
-            <div class="dest-toggle">
-              <button class="dest-btn live active" id="dest-live" onclick="setDest('live')">🟢 Live Site</button>
-              <button class="dest-btn draft" id="dest-draft" onclick="setDest('draft')">✏️ Draft</button>
-            </div>
-            <div id="make-live-wrap" style="display:none;margin-bottom:16px">
-              <button class="btn-make-live" onclick="doDraftToLive()" id="btn-make-live">
-                🚀 Publish Draft to Live Site
-              </button>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;font-family:'JetBrains Mono',monospace">
-                This will replace your live site with everything currently in your Draft.
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <p class="publish-intro" id="publish-intro-text">Drop your updated file(s) below and click <strong>Publish to Site</strong>. HubDash automatically saves a copy of whatever it replaces, so you can always undo.</p>
-
-            <div class="drop-zone" id="drop-zone"
-              onclick="document.getElementById('file-input').click()"
-              ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onFileDrop(event)">
-              <div class="drop-zone-icon">📂</div>
-              <div class="drop-zone-text">Click to choose files, or drag &amp; drop them here</div>
-              <div class="drop-zone-sub">Multiple files OK · Any file type</div>
-            </div>
-            <input type="file" id="file-input" multiple style="display:none" onchange="onFileSelect(event)">
-            <div class="file-list" id="file-list"></div>
-
-            <div class="advanced-toggle" onclick="toggleAdvanced()" id="advanced-toggle">
-              <span class="advanced-caret" id="advanced-caret">▶</span>
-              Advanced options
-            </div>
-            <div class="advanced-panel" id="advanced-panel">
-              <div class="form-group">
-                <label class="form-label">Put files in a specific folder <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-                <input type="text" id="upload-path" class="form-input" placeholder="e.g. images  (leave blank for main folder)">
-                <div class="form-hint">Leave blank and files go to the top level of your project.</div>
-              </div>
-              <div class="form-group" style="margin-bottom:0">
-                <label class="form-label">Which version to update <span style="font-weight:400;text-transform:none;letter-spacing:0">(default is fine for most people)</span></label>
-                <select id="upload-branch-select" class="form-input"></select>
-              </div>
-            </div>
-
-            <div style="margin-top:20px">
-              <button class="btn btn-publish" onclick="doPublish()" id="upload-btn" disabled>
-                🚀 Publish to Site
-              </button>
-            </div>
-          </div>
-
-          <!-- Snapshot history -->
-          <div id="snapshot-history-card" style="display:none">
-            <div class="card">
-              <div class="card-title">Previous Versions — restore any individual file</div>
-              <div id="snapshot-list"></div>
-            </div>
-          </div>
-
-        </div><!-- /panel-publish -->
-
-        <!-- BRANCHES TAB -->
-        <div class="tab-panel" id="panel-branches">
-          <div class="card">
-            <div class="card-title">Branches</div>
-            <div id="branch-list">
-              <div class="empty-state"><div class="spinner"></div></div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-title">Create New Branch</div>
-            <div class="form-group">
-              <label class="form-label">New branch name</label>
-              <input type="text" id="new-branch-name" class="form-input" placeholder="e.g. feature/my-change">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Based on branch</label>
-              <select id="new-branch-from" class="form-input"><option value="">— select first —</option></select>
-            </div>
-            <button class="btn btn-primary" onclick="doCreateBranch()">🌿 Create Branch</button>
-          </div>
-        </div>
-
-      </div><!-- /view-project -->
-
-      <!-- New Project -->
-      <div id="view-new-project">
-        <div class="new-project-title">New Project</div>
-        <div class="new-project-sub">Create a new GitHub repository to host your site or app.</div>
-        <div class="card">
-          <div class="form-group">
-            <label class="form-label">Project name</label>
-            <input type="text" id="new-repo-name" class="form-input" placeholder="e.g. my-nightstand-clock">
-            <div class="form-hint">Use lowercase letters, numbers, and hyphens. No spaces.</div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Description <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-            <input type="text" id="new-repo-desc" class="form-input" placeholder="What's this project for?">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Visibility</label>
-            <select id="new-repo-visibility" class="form-input">
-              <option value="public">Public — anyone can see it</option>
-              <option value="private">Private — only you</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:0.85rem">
-              <input type="checkbox" id="new-repo-readme" checked style="accent-color:var(--accent)">
-              Create a starter file automatically
-            </label>
-          </div>
-          <div class="form-group">
-            <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:0.85rem">
-              <input type="checkbox" id="new-repo-pages" style="accent-color:var(--accent)">
-              Make this project a live website (GitHub Pages)
-            </label>
-          </div>
-          <div style="display:flex;gap:10px;margin-top:4px">
-            <button class="btn btn-primary" onclick="doCreateRepo()">✨ Create Project</button>
-            <button class="btn btn-secondary" onclick="cancelNewProject()">Cancel</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Delete Project -->
-      <div id="view-delete">
-        <div class="delete-header">
-          <div class="delete-title" id="delete-title">Delete Project</div>
-          <div class="delete-sub">This action is permanent and cannot be undone.</div>
-        </div>
-        <div class="danger-card">
-          <div class="danger-warning">
-            You are about to permanently delete <strong id="delete-repo-name-display">this project</strong> and everything in it — all files, history, and settings. <strong>There is no undo.</strong>
-          </div>
-          <label class="delete-confirm-label">
-            To confirm, type <code id="delete-confirm-hint">project-name</code> below:
-          </label>
-          <input type="text" id="delete-confirm-input" class="form-input"
-            placeholder="Type the project name here"
-            oninput="onDeleteConfirmInput()" autocomplete="off" spellcheck="false">
-          <br>
-          <button class="btn-delete-confirm" id="btn-delete-confirm" disabled onclick="doDeleteProject()">
-            🗑️ Permanently Delete This Project
-          </button>
-        </div>
-        <button class="btn btn-secondary" onclick="cancelDelete()">← Cancel, keep this project</button>
-      </div>
-
-    </div><!-- /#main -->
-  </div><!-- /#workspace -->
-
-  <!-- Status Bar -->
-  <div id="status-bar">
-    <div class="status-project-name" id="status-project-name">No project selected</div>
-    <div class="status-divider"></div>
-    <div id="status-indicator">
-      <div class="status-dot none" id="status-dot"></div>
-      <div>
-        <div class="status-text" id="status-text">—</div>
-        <div class="status-meta" id="status-meta"></div>
-      </div>
-    </div>
-    <div id="status-tip" style="display:none" class="status-tip"></div>
-  </div>
-
-</div><!-- /#main-app -->
-
-<div id="toast-container"></div>
+  <div class="status" id="locationLabel"></div>
+  <div class="dim-hint">Tap anywhere to dim</div>
+</div>
 
 <script>
-// STATE
-let token = '', currentUser = null, repos = [], selectedRepo = null, uploadFiles = [];
-let snapshots = {};
-let statusPollTimer = null, deployFailTimer = null, lastDeployStatus = null, pollCount = 0;
-let lastPublishedAt = null; // timestamp of most recent publish action
-// draftSettings: { repoName: true/false }
-let draftSettings = {};
-// publishDest: 'live' or 'draft'
-let publishDest = 'live';
+  // ─── State ───────────────────────────────────────────────────────────────
+  let useFahrenheit = true;
+  let weatherData = null;
+  let dimmed = false;
+  let currentLat = null, currentLon = null;
+  let currentCity = '';
+  let weatherKey = '';
+  let lastWeatherOk = null;          // time of last successful weather fetch
+  const MAX_STALE_MS = 2 * 60 * 60 * 1000;   // after 2 hours, show "Weather unavailable"
+  let alertState = null;             // { kind, eventUtcMs, fetchedAt }
+  let lastAlertText = '';
 
-// AUTH
-async function doLogin() {
-  const t = document.getElementById('token-input').value.trim();
-  if (!t) { showLoginError('Please paste your token.'); return; }
-  try {
-    const res = await ghFetch('https://api.github.com/user', t);
-    if (!res.ok) throw new Error('Invalid token or insufficient permissions.');
-    const user = await res.json();
-    token = t; currentUser = user;
-    localStorage.setItem('gh_token', t);
-    bootApp();
-  } catch(e) { showLoginError(e.message); }
-}
-function showLoginError(msg) {
-  const el = document.getElementById('login-error');
-  el.textContent = msg; el.style.display = 'block';
-}
-function doSignout() {
-  localStorage.removeItem('gh_token');
-  token=''; currentUser=null; repos=[]; selectedRepo=null;
-  stopStatusPolling();
-  document.getElementById('main-app').style.display = 'none';
-  document.getElementById('login-screen').style.display = 'flex';
-}
+  // ─── Radar overlay ────────────────────────────────────────────────────────
+  function openRadar() {
+    if (currentLat === null) return;
+    const overlay = document.getElementById('radarOverlay');
+    const container = document.getElementById('radarContainer');
 
-// BOOT
-async function bootApp() {
-  document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('main-app').style.display = 'flex';
-  const initials = (currentUser.name || currentUser.login).split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  document.getElementById('avatar-initials').textContent = initials;
-  document.getElementById('username-display').textContent = currentUser.login;
-  try { const s = localStorage.getItem('hubdash_snapshots'); if (s) snapshots = JSON.parse(s); } catch(_) {}
-  try { const d = localStorage.getItem('hubdash_drafts'); if (d) draftSettings = JSON.parse(d); } catch(_) {}
-  await loadRepos();
-}
+    overlay.classList.add('visible');
 
-// API
-function ghFetch(url, tok, options = {}) {
-  return fetch(url, { ...options, headers: {
-    'Authorization': `token ${tok || token}`,
-    'Accept': 'application/vnd.github.v3+json',
-    'Content-Type': 'application/json',
-    ...(options.headers || {})
-  }});
-}
-
-function toast(msg, type = 'info') {
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  const icons = { success:'✅', error:'❌', info:'ℹ️' };
-  el.innerHTML = `<span>${icons[type]||''}</span><span>${msg}</span>`;
-  document.getElementById('toast-container').appendChild(el);
-  setTimeout(() => el.remove(), 5000);
-}
-
-function timeAgo(dateStr) {
-  const diff = Date.now() - new Date(dateStr);
-  const mins = Math.floor(diff/60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins/60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs/24)}d ago`;
-}
-
-function formatDateTime(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return d.toLocaleDateString(undefined, {month:'short',day:'numeric'}) +
-    ' at ' + d.toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'});
-}
-
-// REPOS
-async function loadRepos() {
-  document.getElementById('project-list').innerHTML =
-    '<div class="empty-state" style="padding:20px"><div class="spinner"></div></div>';
-  try {
-    const res = await ghFetch('https://api.github.com/user/repos?per_page=100&sort=updated');
-    repos = await res.json();
-    renderProjectList();
-  } catch(e) { toast('Failed to load projects', 'error'); }
-}
-
-function renderProjectList() {
-  const el = document.getElementById('project-list');
-  if (!repos.length) { el.innerHTML = '<div class="empty-state" style="padding:16px;font-size:0.8rem">No projects yet.</div>'; return; }
-  el.innerHTML = repos.map(r => `
-    <div class="project-item ${r.has_pages?'pages':''} ${selectedRepo?.name===r.name?'active':''}" onclick="selectProject('${r.name}')">
-      <div class="project-dot"></div>
-      <div class="project-name">${r.name}</div>
-      ${r.private ? '<span class="project-private-badge">private</span>' : ''}
-    </div>`).join('');
-}
-
-function selectProject(name) {
-  selectedRepo = repos.find(r => r.name === name);
-  renderProjectList();
-  showView('project');
-
-  document.getElementById('proj-title').textContent = selectedRepo.name;
-  const meta = [];
-  if (selectedRepo.description) meta.push(selectedRepo.description);
-  meta.push(`Updated ${timeAgo(selectedRepo.updated_at)}`);
-  if (selectedRepo.has_pages) {
-    const url = `https://${currentUser.login}.github.io/${selectedRepo.name}`;
-    meta.push(`<a href="${url}" target="_blank">${url}</a>`);
-  }
-  document.getElementById('proj-meta').innerHTML = meta.join(' · ');
-  document.getElementById('proj-gh-link').href = selectedRepo.html_url;
-
-  const liveLink = document.getElementById('proj-live-link');
-  if (selectedRepo.has_pages) {
-    liveLink.href = `https://${currentUser.login}.github.io/${selectedRepo.name}`;
-    liveLink.style.display = 'inline-flex';
-  } else { liveLink.style.display = 'none'; }
-
-  // Update manage sidebar buttons
-  updateManageButtons();
-
-  // Reset publish panel
-  uploadFiles = [];
-  renderFileList();
-  document.getElementById('upload-path').value = '';
-  publishDest = 'live';
-  refreshDraftUI();
-  renderRestoreBanner();
-  renderSnapshotHistory();
-  switchTab('publish');
-  loadProjectBranches();
-  updateStatusBar();
-  startStatusPolling();
-}
-
-// MANAGE SIDEBAR BUTTONS
-function updateManageButtons() {
-  const hasDrafts = selectedRepo && draftSettings[selectedRepo.name];
-  const draftBtn = document.getElementById('btn-enable-drafts');
-  const deleteBtn = document.getElementById('btn-delete-project');
-  const label = document.getElementById('drafts-btn-label');
-
-  if (selectedRepo) {
-    draftBtn.disabled = false;
-    deleteBtn.disabled = false;
-    if (hasDrafts) {
-      draftBtn.classList.add('active-feature');
-      label.textContent = '✓ Drafts Enabled';
-    } else {
-      draftBtn.classList.remove('active-feature');
-      label.textContent = 'Enable Drafts';
+    // Init the map only once, but always refresh radar frames
+    if (window._radarMapReady) {
+      refreshRadarFrames();
+      return;
     }
-  } else {
-    draftBtn.disabled = true;
-    deleteBtn.disabled = true;
-    draftBtn.classList.remove('active-feature');
-    label.textContent = 'Enable Drafts';
+
+    // Load Leaflet dynamically
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+    document.head.appendChild(link);
+
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    script.onload = () => initRadarMap(container);
+    document.head.appendChild(script);
   }
-}
 
-// SHOW/HIDE VIEWS
-function showView(name) {
-  ['welcome','project','new-project','delete'].forEach(v => {
-    const el = document.getElementById(`view-${v}`);
-    if (el) el.style.display = 'none';
-  });
-  const target = document.getElementById(`view-${name}`);
-  if (target) target.style.display = (name === 'welcome') ? 'flex' : 'block';
-}
+  function initRadarMap(container) {
+    window._radarMap = L.map(container, { zoomControl: true, attributionControl: false })
+      .setView([currentLat, currentLon], 8);
 
-function showNewProject() {
-  selectedRepo = null;
-  renderProjectList();
-  updateManageButtons();
-  stopStatusPolling();
-  showView('new-project');
-  setStatusNoProject();
-}
-function cancelNewProject() {
-  showView('welcome');
-  setStatusNoProject();
-}
+    // Light base map so small islands like Key West are visible
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    }).addTo(window._radarMap);
 
-// DELETE PROJECT
-function showDeleteProject() {
-  if (!selectedRepo) return;
-  const name = selectedRepo.name;
-  document.getElementById('delete-title').textContent = `Delete "${name}"`;
-  document.getElementById('delete-repo-name-display').textContent = `"${name}"`;
-  document.getElementById('delete-confirm-hint').textContent = name;
-  document.getElementById('delete-confirm-input').value = '';
-  document.getElementById('btn-delete-confirm').disabled = true;
-  showView('delete');
-  stopStatusPolling();
-}
-
-function cancelDelete() {
-  showView('project');
-  updateStatusBar();
-  startStatusPolling();
-}
-
-function onDeleteConfirmInput() {
-  const val = document.getElementById('delete-confirm-input').value;
-  document.getElementById('btn-delete-confirm').disabled = (val !== selectedRepo?.name);
-}
-
-async function doDeleteProject() {
-  if (!selectedRepo) return;
-  const name = selectedRepo.name;
-  const btn = document.getElementById('btn-delete-confirm');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Deleting…';
-
-  const res = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${name}`, null, {
-    method: 'DELETE'
-  });
-
-  if (res.ok || res.status === 204) {
-    toast(`"${name}" has been permanently deleted.`, 'info');
-    // Clean up local state
-    delete snapshots[name];
-    delete draftSettings[name];
-    try { localStorage.setItem('hubdash_snapshots', JSON.stringify(snapshots)); } catch(_) {}
-    try { localStorage.setItem('hubdash_drafts', JSON.stringify(draftSettings)); } catch(_) {}
-    selectedRepo = null;
-    stopStatusPolling();
-    // Switch view immediately so it feels responsive
-    showView('welcome');
-    setStatusNoProject();
-    updateManageButtons();
-    // Remove from local list right away so sidebar updates instantly
-    repos = repos.filter(r => r.name !== name);
-    renderProjectList();
-    // Then do a full refresh from GitHub to confirm
-    await loadRepos();
-  } else {
-    let msg = 'Failed to delete project.';
-    try { const err = await res.json(); msg = err.message || msg; } catch(_) {}
-    // Common case: token lacks delete_repo scope
-    if (res.status === 403) msg = 'Permission denied. Make sure your token has the "delete_repo" permission.';
-    toast(msg, 'error');
-    btn.disabled = false;
-    btn.innerHTML = '🗑️ Permanently Delete This Project';
+    window._radarMapReady = true;
+    refreshRadarFrames();
   }
-}
 
-// TABS
-function switchTab(tab) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById(`tab-${tab}`).classList.add('active');
-  document.getElementById(`panel-${tab}`).classList.add('active');
-}
+  function refreshRadarFrames() {
+    // Stop any existing animation
+    if (window._radarAnimStop) window._radarAnimStop();
 
-// ADVANCED
-function toggleAdvanced() {
-  const panel = document.getElementById('advanced-panel');
-  const caret = document.getElementById('advanced-caret');
-  const open = panel.classList.toggle('open');
-  caret.classList.toggle('open', open);
-}
-
-// ============================================================
-// DRAFTS
-// ============================================================
-function draftFolderUrl() {
-  if (!selectedRepo || !currentUser) return '#';
-  return `https://${currentUser.login}.github.io/${selectedRepo.name}/draft/`;
-}
-
-function refreshDraftUI() {
-  const hasDrafts = selectedRepo && draftSettings[selectedRepo.name];
-  const wrap = document.getElementById('dest-toggle-wrap');
-  const introText = document.getElementById('publish-intro-text');
-
-  if (hasDrafts) {
-    wrap.style.display = 'block';
-    // Set draft URL bar
-    const url = draftFolderUrl();
-    document.getElementById('draft-url-link').href = url;
-    document.getElementById('draft-url-link').textContent = url;
-    // Show/hide make-live wrap based on current dest
-    document.getElementById('make-live-wrap').style.display = publishDest === 'draft' ? 'block' : 'none';
-    document.getElementById('draft-url-bar').classList.toggle('visible', publishDest === 'draft');
-    // Highlight correct toggle button
-    document.getElementById('dest-live').classList.toggle('active', publishDest === 'live');
-    document.getElementById('dest-draft').classList.toggle('active', publishDest === 'draft');
-    // Update intro text
-    if (publishDest === 'draft') {
-      introText.innerHTML = 'Drop your files below and click <strong>Save to Draft</strong>. Your live site won\u2019t change \u2014 preview your draft at the link above first.';
-      document.getElementById('upload-btn').innerHTML = '✏️ Save to Draft';
-    } else {
-      introText.innerHTML = 'Drop your updated file(s) below and click <strong>Publish to Site</strong>. HubDash automatically saves a copy of whatever it replaces, so you can always undo.';
-      document.getElementById('upload-btn').innerHTML = '🚀 Publish to Site';
+    // Remove old radar layers
+    if (window._radarLayers) {
+      window._radarLayers.forEach(l => window._radarMap.removeLayer(l));
     }
-  } else {
-    wrap.style.display = 'none';
-    introText.innerHTML = 'Drop your updated file(s) below and click <strong>Publish to Site</strong>. HubDash automatically saves a copy of whatever it replaces, so you can always undo.';
-    const btn = document.getElementById('upload-btn');
-    if (!btn.disabled) btn.innerHTML = '🚀 Publish to Site';
-  }
-}
+    window._radarLayers = [];
 
-function setDest(dest) {
-  publishDest = dest;
-  refreshDraftUI();
-}
+    document.getElementById('radarTimestamp').textContent = 'Loading…';
 
-async function toggleDrafts() {
-  if (!selectedRepo) return;
-  const name = selectedRepo.name;
-  const hasDrafts = draftSettings[name];
+    fetch('https://api.librewxr.net/public/weather-maps.json')
+      .then(r => r.json())
+      .then(data => {
+        const host = data.host || 'https://api.librewxr.net';
+        const past = data.radar.past || [];
+        const nowcast = data.radar.nowcast || [];
 
-  if (hasDrafts) {
-    // Offer to disable — simple confirm
-    if (!confirm(`Disable Drafts for "${name}"? This won't delete any files already in your draft/ folder.`)) return;
-    delete draftSettings[name];
-    try { localStorage.setItem('hubdash_drafts', JSON.stringify(draftSettings)); } catch(_) {}
-    toast('Drafts disabled for this project.', 'info');
-    publishDest = 'live';
-    refreshDraftUI();
-    updateManageButtons();
-    return;
-  }
+        // Last 3 past frames + all nowcast frames so loop goes current → future
+        const frames = [...past.slice(-3), ...nowcast];
 
-  // Enable drafts: create draft/.gitkeep so the folder exists
-  const draftBtn = document.getElementById('btn-enable-drafts');
-  draftBtn.disabled = true;
-  document.getElementById('drafts-btn-label').textContent = 'Setting up…';
+        if (!frames.length) return;
 
-  try {
-    // Check if draft folder already exists
-    const checkRes = await ghFetch(
-      `https://api.github.com/repos/${currentUser.login}/${name}/contents/draft/.gitkeep`
-    );
+        // Start at the last real (past) frame — most current actual radar
+        let currentFrame = Math.min(past.slice(-3).length - 1, frames.length - 1);
+        let animInterval = null;
 
-    if (!checkRes.ok) {
-      // Create the placeholder file
-      const timestamp = new Date().toLocaleString(undefined, {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-      const res = await ghFetch(
-        `https://api.github.com/repos/${currentUser.login}/${name}/contents/draft/.gitkeep`,
-        null,
-        {
-          method: 'PUT',
-          body: JSON.stringify({
-            message: `HubDash: enabled Drafts — ${timestamp}`,
-            content: btoa('# HubDash draft folder')
-          })
+        // Pre-create all tile layers
+        frames.forEach((frame, i) => {
+          const layer = L.tileLayer(
+            `${host}${frame.path}/256/{z}/{x}/{y}/7/1_1.png`,
+            { opacity: 0, maxZoom: 18, maxNativeZoom: 9 }
+          ).addTo(window._radarMap);
+          window._radarLayers.push(layer);
+        });
+
+        function showFrame(idx) {
+          window._radarLayers.forEach((l, i) => l.setOpacity(i === idx ? 0.7 : 0));
+          currentFrame = idx;
+
+          // Update timestamp label
+          const ts = new Date(frames[idx].time * 1000);
+          const isNowcast = idx >= Math.min(past.slice(-3).length, frames.length - nowcast.length);
+          const label = isNowcast ? '▶ Forecast ' : '● ';
+          document.getElementById('radarTimestamp').textContent =
+            label + ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         }
-      );
-      if (!res.ok) {
-        const err = await res.json();
-        toast(err.message || 'Could not enable Drafts', 'error');
-        draftBtn.disabled = false;
-        updateManageButtons();
-        return;
-      }
-    }
 
-    draftSettings[name] = true;
-    try { localStorage.setItem('hubdash_drafts', JSON.stringify(draftSettings)); } catch(_) {}
-    toast(`Drafts enabled! Files saved to Draft won't affect your live site.`, 'success');
-    refreshDraftUI();
-    updateManageButtons();
-  } catch(e) {
-    toast('Could not enable Drafts: ' + e.message, 'error');
-    draftBtn.disabled = false;
-    updateManageButtons();
-  }
-}
+        showFrame(currentFrame);
 
-// "Publish Draft to Live Site" — copy all files from draft/ to root
-async function doDraftToLive() {
-  if (!selectedRepo) return;
-  const name = selectedRepo.name;
-  const btn = document.getElementById('btn-make-live');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Publishing Draft…';
+        // Animate through frames
+        animInterval = setInterval(() => {
+          const next = (currentFrame + 1) % frames.length;
+          showFrame(next);
+        }, 800);
 
-  try {
-    // Get all files in draft/ folder
-    const res = await ghFetch(
-      `https://api.github.com/repos/${currentUser.login}/${name}/contents/draft`
-    );
-    if (!res.ok) { toast('Could not read Draft folder', 'error'); btn.disabled=false; btn.innerHTML='🚀 Publish Draft to Live Site'; return; }
-    const items = await res.json();
-    const files = items.filter(i => i.type === 'file' && i.name !== '.gitkeep');
-
-    if (!files.length) { toast('Your Draft folder is empty — nothing to publish.', 'info'); btn.disabled=false; btn.innerHTML='🚀 Publish Draft to Live Site'; return; }
-
-    const timestamp = new Date().toLocaleString(undefined, {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-    const newSnapshots = [];
-    let ok = 0, fail = 0;
-
-    for (const file of files) {
-      try {
-        // Fetch the file content from draft/
-        const blobRes = await ghFetch(
-          `https://api.github.com/repos/${currentUser.login}/${name}/git/blobs/${file.sha}`
-        );
-        if (!blobRes.ok) { fail++; continue; }
-        const blob = await blobRes.json();
-        const content = blob.content.replace(/\n/g, '');
-
-        const destUrl = `https://api.github.com/repos/${currentUser.login}/${name}/contents/${file.name}`;
-        // Check if file exists at root (for snapshot + sha)
-        let existingSha = null;
-        try {
-          const check = await ghFetch(destUrl);
-          if (check.ok) {
-            const existing = await check.json();
-            existingSha = existing.sha;
-            newSnapshots.push({ path: file.name, sha: existingSha, filename: file.name, savedAt: new Date().toISOString(), branch: selectedRepo.default_branch || 'main', repoName: name });
-          }
-        } catch(_) {}
-
-        const body = { message: `HubDash: published draft to live — ${file.name} ${timestamp}`, content };
-        if (existingSha) body.sha = existingSha;
-
-        const putRes = await ghFetch(destUrl, null, { method:'PUT', body:JSON.stringify(body) });
-        if (putRes.ok) ok++; else fail++;
-      } catch(e) { fail++; }
-    }
-
-    if (ok) {
-      toast(`${ok} file(s) from Draft are now live!`, 'success');
-      if (newSnapshots.length) { saveSnapshot(name, newSnapshots); renderRestoreBanner(); renderSnapshotHistory(); }
-      setDest('live');
-      setStatusBuilding();
-      startStatusPolling(true);
-    }
-    if (fail) toast(`${fail} file(s) failed to publish`, 'error');
-  } catch(e) { toast('Something went wrong: ' + e.message, 'error'); }
-
-  btn.disabled = false;
-  btn.innerHTML = '🚀 Publish Draft to Live Site';
-}
-
-// BRANCHES
-async function loadProjectBranches() {
-  if (!selectedRepo) return;
-  const repoName = selectedRepo.name;
-  document.getElementById('upload-branch-select').innerHTML = '<option>Loading...</option>';
-  document.getElementById('branch-list').innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
-
-  const res = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${repoName}/branches`);
-  if (!res.ok) { toast('Could not load branches', 'error'); return; }
-  const branches = await res.json();
-
-  document.getElementById('upload-branch-select').innerHTML = branches.map(b =>
-    `<option value="${b.name}" ${b.name===selectedRepo.default_branch?'selected':''}>${b.name}</option>`).join('');
-
-  document.getElementById('branch-list').innerHTML = branches.length
-    ? branches.map(b => `
-        <div class="branch-item">
-          <div class="branch-name">🌿 ${b.name}
-            ${b.name===selectedRepo.default_branch ? '<span class="branch-default-badge">default</span>' : ''}
-          </div>
-          <button class="btn btn-secondary btn-sm" onclick="copyToClipboard('${b.name}')">Copy name</button>
-        </div>`).join('')
-    : '<div class="empty-state"><div class="empty-state-text">No branches found.</div></div>';
-
-  document.getElementById('new-branch-from').innerHTML = branches.map(b =>
-    `<option value="${b.name}" ${b.name===selectedRepo.default_branch?'selected':''}>${b.name}</option>`).join('');
-}
-
-async function doCreateBranch() {
-  if (!selectedRepo) return;
-  const newName = document.getElementById('new-branch-name').value.trim();
-  const fromBranch = document.getElementById('new-branch-from').value;
-  if (!newName) { toast('Enter a branch name', 'error'); return; }
-  const refRes = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${selectedRepo.name}/git/ref/heads/${fromBranch}`);
-  if (!refRes.ok) { toast('Could not get source branch info', 'error'); return; }
-  const refData = await refRes.json();
-  const res = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${selectedRepo.name}/git/refs`, null, {
-    method: 'POST', body: JSON.stringify({ ref: `refs/heads/${newName}`, sha: refData.object.sha })
-  });
-  if (res.ok) {
-    toast(`Branch "${newName}" created!`, 'success');
-    document.getElementById('new-branch-name').value = '';
-    loadProjectBranches();
-  } else {
-    const err = await res.json();
-    toast(err.message || 'Failed to create branch', 'error');
-  }
-}
-
-// FILE HELPERS
-function onDragOver(e)  { e.preventDefault(); document.getElementById('drop-zone').classList.add('drag-over'); }
-function onDragLeave()  { document.getElementById('drop-zone').classList.remove('drag-over'); }
-function onFileDrop(e)  { e.preventDefault(); document.getElementById('drop-zone').classList.remove('drag-over'); addFiles([...e.dataTransfer.files]); }
-function onFileSelect(e){ addFiles([...e.target.files]); }
-function addFiles(f) { f.forEach(x => { if (!uploadFiles.find(u => u.name===x.name)) uploadFiles.push(x); }); renderFileList(); }
-function removeFile(name) { uploadFiles = uploadFiles.filter(f => f.name !== name); renderFileList(); }
-function renderFileList() {
-  document.getElementById('file-list').innerHTML = uploadFiles.map(f => `
-    <div class="file-chip">
-      <span class="file-chip-name">${f.name}</span>
-      <span class="file-chip-size">${(f.size/1024).toFixed(1)} KB</span>
-      <span class="file-chip-remove" onclick="removeFile('${f.name}')">×</span>
-    </div>`).join('');
-  const btn = document.getElementById('upload-btn');
-  btn.disabled = uploadFiles.length === 0;
-  if (uploadFiles.length > 0) {
-    const hasDrafts = selectedRepo && draftSettings[selectedRepo.name];
-    btn.innerHTML = hasDrafts && publishDest === 'draft' ? '✏️ Save to Draft' : '🚀 Publish to Site';
-  }
-}
-function toBase64(file) {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
-}
-
-// SNAPSHOTS
-function getSnapshots(repoName) { return snapshots[repoName] || []; }
-function saveSnapshot(repoName, entries) {
-  if (!snapshots[repoName]) snapshots[repoName] = [];
-  snapshots[repoName] = [...entries, ...snapshots[repoName]].slice(0, 20);
-  try { localStorage.setItem('hubdash_snapshots', JSON.stringify(snapshots)); } catch(_) {}
-}
-
-function renderRestoreBanner() {
-  const banner = document.getElementById('restore-banner');
-  const snaps = getSnapshots(selectedRepo?.name);
-  if (!snaps.length) { banner.classList.remove('visible'); return; }
-  const latest = snaps[0];
-  const names = [...new Set(snaps.slice(0, 3).map(s => s.filename))].join(', ');
-  document.getElementById('restore-banner-sub').textContent =
-    `Backed up ${timeAgo(latest.savedAt)}: ${names}${snaps.length > 3 ? ` + ${snaps.length-3} more` : ''}`;
-  banner.classList.add('visible');
-}
-
-function renderSnapshotHistory() {
-  const repoName = selectedRepo?.name;
-  const snaps = getSnapshots(repoName);
-  const card = document.getElementById('snapshot-history-card');
-  if (!snaps.length) { card.style.display = 'none'; return; }
-  card.style.display = 'block';
-  document.getElementById('snapshot-list').innerHTML = snaps.map((s, i) => `
-    <div class="snapshot-item">
-      <div class="snapshot-info">
-        <div class="snapshot-file">${s.filename}</div>
-        <div class="snapshot-when">Backed up ${timeAgo(s.savedAt)}${s.path !== s.filename ? ' · ' + s.path : ''}</div>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="doRestoreSingle(${i})">↩ Restore</button>
-    </div>`).join('');
-}
-
-// PUBLISH
-async function doPublish() {
-  if (!selectedRepo) return;
-  const repoName = selectedRepo.name;
-  const branch   = document.getElementById('upload-branch-select').value;
-  const advFolder = document.getElementById('upload-path').value.trim().replace(/^\/|\/$/g,'');
-  const isDraft  = selectedRepo && draftSettings[selectedRepo.name] && publishDest === 'draft';
-
-  // Determine target folder
-  let folder = advFolder;
-  if (isDraft) folder = advFolder ? `draft/${advFolder}` : 'draft';
-
-  if (!branch)            { toast('No branch selected', 'error'); return; }
-  if (!uploadFiles.length){ toast('No files selected', 'error'); return; }
-
-  const btn = document.getElementById('upload-btn');
-  btn.disabled = true;
-  btn.innerHTML = `<span class="spinner"></span> ${isDraft ? 'Saving to Draft…' : 'Publishing…'}`;
-  if (!isDraft) lastPublishedAt = new Date();
-
-  const fileNames = uploadFiles.map(f => f.name).join(', ');
-  const timestamp = new Date().toLocaleString(undefined, {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-  const commitMessage = isDraft
-    ? `HubDash draft: ${fileNames} — ${timestamp}`
-    : `HubDash update: ${fileNames} — ${timestamp}`;
-
-  const newSnapshots = [];
-  let ok = 0, fail = 0;
-
-  for (const file of uploadFiles) {
-    try {
-      const content = await toBase64(file);
-      const path = folder ? `${folder}/${file.name}` : file.name;
-      const url = `https://api.github.com/repos/${currentUser.login}/${repoName}/contents/${path}`;
-
-      let existingSha = null;
-      try {
-        const check = await ghFetch(`${url}?ref=${branch}`);
-        if (check.ok) {
-          const existing = await check.json();
-          existingSha = existing.sha;
-          if (!isDraft) {
-            newSnapshots.push({ path, sha: existingSha, filename: file.name, savedAt: new Date().toISOString(), branch, repoName });
-          }
-        }
-      } catch(_) {}
-
-      const body = { message: commitMessage, content, branch };
-      if (existingSha) body.sha = existingSha;
-
-      const res = await ghFetch(url, null, { method:'PUT', body:JSON.stringify(body) });
-      if (res.ok) ok++; else fail++;
-    } catch(e) { fail++; }
-  }
-
-  if (ok) {
-    if (isDraft) {
-      toast(`${ok} file(s) saved to Draft!`, 'success');
-      // Show the draft URL bar
-      document.getElementById('draft-url-bar').classList.add('visible');
-    } else {
-      toast(`${ok} file(s) published!`, 'success');
-      if (newSnapshots.length) { saveSnapshot(repoName, newSnapshots); renderRestoreBanner(); renderSnapshotHistory(); }
-      setStatusBuilding();
-      startStatusPolling(true);
-    }
-  }
-  if (fail) toast(`${fail} file(s) failed`, 'error');
-
-  uploadFiles = [];
-  renderFileList();
-  document.getElementById('file-input').value = '';
-  btn.disabled = false;
-  btn.innerHTML = isDraft ? '✏️ Save to Draft' : '🚀 Publish to Site';
-}
-
-// RESTORE — undo entire last batch
-async function doRestore() {
-  const repoName = selectedRepo?.name;
-  const snaps = getSnapshots(repoName);
-  if (!snaps.length) return;
-
-  const btn = document.getElementById('btn-restore');
-  btn.disabled = true; btn.textContent = 'Restoring…';
-
-  const toRestore = [];
-  const seen = new Set();
-  for (const s of snaps) { if (!seen.has(s.filename)) { seen.add(s.filename); toRestore.push(s); } }
-
-  let ok = 0, fail = 0;
-  for (const snap of toRestore) {
-    try { await restoreFile(snap); ok++; } catch(e) { fail++; }
-  }
-
-  if (ok) {
-    toast(`${ok} file(s) restored to previous version!`, 'success');
-    const restoredKeys = new Set(toRestore.map(r => r.filename + '|' + r.savedAt));
-    snapshots[repoName] = snaps.filter(s => !restoredKeys.has(s.filename + '|' + s.savedAt));
-    try { localStorage.setItem('hubdash_snapshots', JSON.stringify(snapshots)); } catch(_) {}
-    renderRestoreBanner(); renderSnapshotHistory();
-    setStatusBuilding(); startStatusPolling(true);
-  }
-  if (fail) toast(`${fail} file(s) could not be restored`, 'error');
-
-  btn.disabled = false; btn.textContent = '↩ Undo — Go Back';
-}
-
-async function doRestoreSingle(index) {
-  const repoName = selectedRepo?.name;
-  const snaps = getSnapshots(repoName);
-  const snap = snaps[index];
-  if (!snap) return;
-  try {
-    await restoreFile(snap);
-    toast(`"${snap.filename}" restored!`, 'success');
-    snapshots[repoName] = snaps.filter((_, i) => i !== index);
-    try { localStorage.setItem('hubdash_snapshots', JSON.stringify(snapshots)); } catch(_) {}
-    renderRestoreBanner(); renderSnapshotHistory();
-    setStatusBuilding(); startStatusPolling(true);
-  } catch(e) { toast(`Could not restore "${snap.filename}"`, 'error'); }
-}
-
-async function restoreFile(snap) {
-  const blobRes = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${snap.repoName}/git/blobs/${snap.sha}`);
-  if (!blobRes.ok) throw new Error('Could not fetch old version');
-  const blob = await blobRes.json();
-  const oldContent = blob.content.replace(/\n/g, '');
-
-  const url = `https://api.github.com/repos/${currentUser.login}/${snap.repoName}/contents/${snap.path}`;
-  const check = await ghFetch(`${url}?ref=${snap.branch}`);
-  if (!check.ok) throw new Error('Current file not found');
-  const current = await check.json();
-
-  const timestamp = new Date().toLocaleString(undefined, {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-  const res = await ghFetch(url, null, {
-    method: 'PUT',
-    body: JSON.stringify({ message: `HubDash restore: ${snap.filename} reverted ${timestamp}`, content: oldContent, sha: current.sha, branch: snap.branch })
-  });
-  if (!res.ok) { const err = await res.json(); throw new Error(err.message || 'Restore failed'); }
-}
-
-// STATUS BAR
-function setStatusNoProject() {
-  document.getElementById('status-project-name').textContent = 'No project selected';
-  document.getElementById('status-dot').className = 'status-dot none';
-  document.getElementById('status-text').textContent = '—';
-  document.getElementById('status-meta').textContent = '';
-  hideTip();
-}
-function setStatusBuilding() {
-  if (!selectedRepo) return;
-  lastDeployStatus = 'building';
-  document.getElementById('status-project-name').textContent = selectedRepo.name;
-  document.getElementById('status-dot').className = 'status-dot building';
-  document.getElementById('status-text').textContent = 'Publishing to site…';
-  document.getElementById('status-meta').textContent = 'This usually takes 1–2 minutes';
-  hideTip();
-  if (deployFailTimer) clearTimeout(deployFailTimer);
-  deployFailTimer = setTimeout(() => { if (lastDeployStatus === 'building') setStatusFailed(); }, 120000);
-}
-function setStatusLive(deployedAt, pagesUrl) {
-  if (!selectedRepo) return;
-  if (deployFailTimer) { clearTimeout(deployFailTimer); deployFailTimer = null; }
-  const wasBuilding = lastDeployStatus === 'building';
-  lastDeployStatus = 'live';
-  lastPublishedAt = null; // clear so future polls aren't blocked
-  document.getElementById('status-project-name').textContent = selectedRepo.name;
-  document.getElementById('status-dot').className = 'status-dot live';
-  document.getElementById('status-text').textContent = 'Site is live ✓';
-  document.getElementById('status-meta').innerHTML = deployedAt
-    ? `Last published ${formatDateTime(deployedAt)}${pagesUrl ? ` · <a href="${pagesUrl}" target="_blank" class="status-url">${pagesUrl}</a>` : ''}`
-    : (pagesUrl ? `<a href="${pagesUrl}" target="_blank" class="status-url">${pagesUrl}</a>` : '');
-  if (wasBuilding) { toast('🎉 Your site is updated and live!', 'success'); showRefreshTip(); }
-}
-function setStatusFailed() {
-  if (!selectedRepo) return;
-  lastDeployStatus = 'failed';
-  document.getElementById('status-project-name').textContent = selectedRepo.name;
-  document.getElementById('status-dot').className = 'status-dot failed';
-  document.getElementById('status-text').textContent = 'Publish may have failed';
-  document.getElementById('status-meta').textContent = 'Check GitHub → Actions for details, or try publishing again';
-  hideTip(); stopStatusPolling();
-}
-function setStatusNone() {
-  if (!selectedRepo) return;
-  lastDeployStatus = 'none';
-  document.getElementById('status-project-name').textContent = selectedRepo.name;
-  document.getElementById('status-dot').className = 'status-dot none';
-  document.getElementById('status-text').textContent = 'Not a live website';
-  document.getElementById('status-meta').textContent = 'GitHub Pages is not enabled for this project';
-  hideTip();
-}
-function showRefreshTip() {
-  const tip = document.getElementById('status-tip');
-  tip.textContent = '💡 To see your changes: Ctrl+Shift+R on Windows · Cmd+Shift+R on Mac · pull down to refresh on phone';
-  tip.style.display = 'block';
-  setTimeout(() => hideTip(), 35000);
-}
-function hideTip() { document.getElementById('status-tip').style.display = 'none'; }
-
-// POLLING
-function startStatusPolling(isAfterPublish = false) {
-  stopStatusPolling(); pollCount = 0;
-  const maxPolls = isAfterPublish ? 30 : 4;
-  async function poll() {
-    pollCount++;
-    await updateStatusBar();
-    const done = lastDeployStatus==='live'||lastDeployStatus==='failed'||lastDeployStatus==='none';
-    if (!done && pollCount < maxPolls) statusPollTimer = setTimeout(poll, isAfterPublish ? 5000 : 15000);
-  }
-  statusPollTimer = setTimeout(poll, isAfterPublish ? 3000 : 500);
-}
-function stopStatusPolling() { if (statusPollTimer) { clearTimeout(statusPollTimer); statusPollTimer = null; } }
-
-async function updateStatusBar() {
-  if (!selectedRepo) return;
-  const repoName = selectedRepo.name;
-  const prevStatus = lastDeployStatus;
-  try {
-    // Actions runs checked FIRST — most accurate picture of what is happening right now
-    const rRes = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${repoName}/actions/runs?per_page=10`);
-    if (rRes.ok) {
-      const data = await rRes.json();
-      const runs = data.workflow_runs || [];
-      // If ANY run is in progress or queued, we are building — full stop
-      const activeRun = runs.find(r => r.status === 'in_progress' || r.status === 'queued');
-      if (activeRun) {
-        lastDeployStatus = 'building';
-        if (prevStatus !== 'building') setStatusBuilding();
-        return;
-      }
-      // No active run — look at the most recent completed one
-      const latest = runs[0];
-      if (latest) {
-        const status = latest.conclusion || latest.status;
-        if (status === 'failure' || status === 'cancelled') { setStatusFailed(); return; }
-        if (status === 'success') {
-          // Make sure this successful run is newer than our last publish action.
-          // If not, GitHub hasn't registered the new run yet — keep showing building.
-          if (lastPublishedAt) {
-            const runFinished = new Date(latest.updated_at);
-            if (runFinished < lastPublishedAt) {
-              lastDeployStatus = 'building';
-              if (prevStatus !== 'building') setStatusBuilding();
-              return;
-            }
-          }
-          const pRes2 = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${repoName}/pages`);
-          const pagesUrl2 = pRes2.ok ? (await pRes2.json()).html_url : null;
-          setStatusLive(latest.updated_at, pagesUrl2);
-          return;
-        }
-      }
-    }
-    // Actions unavailable or no runs yet — fall back to Pages API cautiously
-    const pRes = await ghFetch(`https://api.github.com/repos/${currentUser.login}/${repoName}/pages`);
-    if (!pRes.ok) { setStatusNone(); return; }
-    const pages = await pRes.json();
-    // Only show live if Pages says built AND we weren't mid-build
-    // (pages.status can lag behind a new in-progress deploy)
-    if (pages.status === 'built' && prevStatus !== 'building') {
-      setStatusLive(null, pages.html_url);
-    } else if (pages.status !== 'built') {
-      lastDeployStatus = 'building';
-      if (prevStatus !== 'building') setStatusBuilding();
-    }
-    // If pages says built but we were building: stay in building state, keep polling
-  } catch(e) {}
-}
-
-// NEW PROJECT
-async function doCreateRepo() {
-  const name   = document.getElementById('new-repo-name').value.trim();
-  const desc   = document.getElementById('new-repo-desc').value.trim();
-  const priv   = document.getElementById('new-repo-visibility').value === 'private';
-  const readme = document.getElementById('new-repo-readme').checked;
-  const pages  = document.getElementById('new-repo-pages').checked;
-  if (!name) { toast('Enter a project name', 'error'); return; }
-  const res = await ghFetch('https://api.github.com/user/repos', null, {
-    method: 'POST', body: JSON.stringify({ name, description: desc, private: priv, auto_init: readme })
-  });
-  if (!res.ok) { const err = await res.json(); toast(err.message || 'Failed to create project', 'error'); return; }
-  toast(`Project "${name}" created!`, 'success');
-  document.getElementById('new-repo-name').value = '';
-  document.getElementById('new-repo-desc').value = '';
-  if (pages && readme) {
-    setTimeout(async () => {
-      await ghFetch(`https://api.github.com/repos/${currentUser.login}/${name}/pages`, null, {
-        method: 'POST',
-        body: JSON.stringify({ source: { branch:'main', path:'/' } }),
-        headers: { 'Accept': 'application/vnd.github.switcheroo-preview+json' }
+        window._radarAnimStop = () => clearInterval(animInterval);
       });
-      toast('Live website enabled!', 'success');
-    }, 2000);
   }
-  await loadRepos();
-  selectProject(name);
-}
 
-function copyToClipboard(text) { navigator.clipboard.writeText(text).then(() => toast(`Copied: ${text}`, 'info')); }
+  function closeRadar() {
+    const overlay = document.getElementById('radarOverlay');
+    overlay.classList.remove('visible');
+    if (window._radarAnimStop) window._radarAnimStop();
+  }
 
-// INIT
-(async function init() {
-  const saved = localStorage.getItem('gh_token');
-  if (saved) {
-    document.getElementById('token-input').value = saved;
+  document.getElementById('radarOverlay').addEventListener('click', closeRadar);
+
+  // ─── Dim on tap ──────────────────────────────────────────────────────────
+  document.body.addEventListener('click', e => {
+    if (e.target.id === 'unitToggle') return;
+    if (e.target.closest('#radarOverlay')) return;
+    if (e.target.closest('#weatherCurrent')) return;
+    if (e.target.closest('#zipOverlay')) return;
+    dimmed = !dimmed;
+    document.body.classList.toggle('dimmed', dimmed);
+  });
+
+  // ─── Unit toggle ─────────────────────────────────────────────────────────
+  document.getElementById('unitToggle').addEventListener('click', e => {
+    e.stopPropagation();
+    useFahrenheit = !useFahrenheit;
+    document.getElementById('unitToggle').textContent = useFahrenheit ? '°F' : '°C';
+    if (weatherData) renderWeather(weatherData);
+  });
+
+  // ─── Clock ───────────────────────────────────────────────────────────────
+  let lastDay = new Date().getDate();
+
+  function updateClock() {
+    const now = new Date();
+    let h = now.getHours();
+    const m = now.getMinutes();
+    const s = now.getSeconds();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+
+    document.getElementById('time').innerHTML =
+      `${h}<span class="colon">:</span>${String(m).padStart(2,'0')}<span class="seconds">${String(s).padStart(2,'0')}</span>`;
+    document.getElementById('ampm').textContent = ampm;
+
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const months = ['January','February','March','April','May','June',
+                    'July','August','September','October','November','December'];
+    document.getElementById('date').textContent =
+      `${days[now.getDay()]}  ·  ${months[now.getMonth()]} ${now.getDate()}`;
+
+    checkFreshness();
+
+    // Refresh weather at midnight so forecast days roll over
+    if (now.getDate() !== lastDay) {
+      lastDay = now.getDate();
+      if (window._fetchWeatherFn) window._fetchWeatherFn();
+    }
+  }
+
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // ─── Weather helpers ──────────────────────────────────────────────────────
+  const WMO = {
+    0:  ['Clear','☀️'],
+    1:  ['Mostly Clear','🌤️'],
+    2:  ['Partly Cloudy','⛅'],
+    3:  ['Overcast','☁️'],
+    45: ['Foggy','🌫️'],
+    48: ['Foggy','🌫️'],
+    51: ['Drizzle','🌦️'],
+    53: ['Drizzle','🌦️'],
+    55: ['Heavy Drizzle','🌧️'],
+    61: ['Light Rain','🌧️'],
+    63: ['Rain','🌧️'],
+    65: ['Heavy Rain','🌧️'],
+    71: ['Light Snow','🌨️'],
+    73: ['Snow','❄️'],
+    75: ['Heavy Snow','❄️'],
+    80: ['Showers','🌦️'],
+    81: ['Showers','🌦️'],
+    82: ['Heavy Showers','⛈️'],
+    95: ['Thunderstorm','⛈️'],
+    96: ['Thunderstorm','⛈️'],
+    99: ['Severe Storm','⛈️'],
+  };
+
+  function wmo(code) {
+    return WMO[code] || ['Unknown','🌡️'];
+  }
+
+  function toF(c) { return Math.round(c * 9/5 + 32); }
+  function fmt(c) {
+    return useFahrenheit ? `${toF(c)}°` : `${Math.round(c)}°`;
+  }
+
+  function getDayName(dateStr) {
+    // Parse date as local date to avoid UTC offset shifting the day
+    const parts = dateStr.split('-');
+    const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    return days[d.getDay()];
+  }
+
+  function formatSunTime(isoStr) {
+    const d = new Date(isoStr);
+    let h = d.getHours(), m = d.getMinutes();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${h}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+
+  function renderWeather(data) {
+    const ws = document.getElementById('weatherSection');
+    const cur = data.current;
+    const daily = data.daily;
+
+    const [desc, icon] = wmo(cur.weather_code);
+
+    // Figure out today's date string to match against forecast dates
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+
+    // Find which forecast index matches today
+    let startIdx = 0;
+    for (let i = 0; i < daily.time.length; i++) {
+      if (daily.time[i] === todayStr) { startIdx = i; break; }
+    }
+
+    const sunrise = daily.sunrise ? formatSunTime(daily.sunrise[startIdx]) : null;
+    const sunset  = daily.sunset  ? formatSunTime(daily.sunset[startIdx])  : null;
+
+    let html = `
+      <div class="weather-current" id="weatherCurrent">
+        <div style="font-size:clamp(2rem,6vw,3.5rem);line-height:1">${icon}</div>
+        <div class="current-temp">${fmt(cur.temperature_2m)}</div>
+        <div class="current-desc">${desc}</div>
+        <div class="current-feels">Feels like ${fmt(cur.apparent_temperature)}</div>
+        <div class="tap-hint">tap for radar</div>
+      </div>
+      <div class="forecast-group">
+        <div class="forecast">
+    `;
+
+    for (let i = 0; i < 3; i++) {
+      const idx = startIdx + i;
+      const [, ficon] = wmo(daily.weather_code[idx]);
+      html += `
+        <div class="forecast-card">
+          <div class="forecast-day">${i === 0 ? 'Today' : getDayName(daily.time[idx])}</div>
+          <div class="forecast-icon">${ficon}</div>
+          <div class="forecast-temps">
+            <span class="forecast-high">${fmt(daily.temperature_2m_max[idx])}</span>
+            <span class="forecast-low">${fmt(daily.temperature_2m_min[idx])}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    html += `</div>`; // close .forecast
+
+    if (sunrise && sunset) {
+      html += `
+        <div class="sun-times">
+          Sunrise ${sunrise}&nbsp;&nbsp;·&nbsp;&nbsp;Sunset ${sunset}
+        </div>
+      `;
+    }
+
+    html += `</div>`; // close .forecast-group
+
+    ws.innerHTML = html;
+  }
+
+  // ─── Refresh scheduling ───────────────────────────────────────────────────
+  function startWeatherRefresh(fn) {
+    window._fetchWeatherFn = fn;
+    if (window._weatherTimer) clearInterval(window._weatherTimer);
+    window._weatherTimer = setInterval(fn, 30 * 60 * 1000);
+  }
+
+  // ─── Fetch weather by lat/lon ─────────────────────────────────────────────
+  async function fetchWeather(lat, lon, cityName) {
+    currentLat = lat; currentLon = lon;
+    currentCity = cityName || '';
+
+    // New place? Old weather must not be shown for it.
+    const key = lat.toFixed(1) + ',' + lon.toFixed(1);
+    if (key !== weatherKey) { weatherKey = key; weatherData = null; alertState = null; }
+    updateStatusLabel();
+
     try {
-      const res = await ghFetch('https://api.github.com/user', saved);
-      if (res.ok) { token = saved; currentUser = await res.json(); bootApp(); return; }
-    } catch(_) {}
-    localStorage.removeItem('gh_token');
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+        + `&current=temperature_2m,apparent_temperature,weather_code`
+        + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset`
+        + `&forecast_days=3&timezone=auto`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('weather http ' + res.status);
+      const data = await res.json();
+      if (!data.current || !data.daily) throw new Error('bad weather data');
+      weatherData = data;
+      lastWeatherOk = Date.now();
+      if (window._retryTimer) { clearTimeout(window._retryTimer); window._retryTimer = null; }
+      renderWeather(data);
+      updateStatusLabel();
+      fetchAlerts(lat, lon);
+    } catch (err) {
+      // Keep showing the last good data; checkFreshness() expires it after 2 hours.
+      if (!weatherData) {
+        document.getElementById('weatherSection').innerHTML =
+          `<div class="weather-error">Weather unavailable</div>`;
+      }
+      if (window._retryTimer) clearTimeout(window._retryTimer);
+      window._retryTimer = setTimeout(() => {
+        if (window._fetchWeatherFn) window._fetchWeatherFn();
+      }, 5 * 60 * 1000);   // retry in 5 minutes
+    }
   }
-})();
 
-document.getElementById('token-input').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  // ─── Staleness + status line ──────────────────────────────────────────────
+  function fmtAge(min) {
+    if (min < 60) return `${min} min`;
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? `${h} hr ${m} min` : `${h} hr`;
+  }
+
+  function updateStatusLabel() {
+    const el = document.getElementById('locationLabel');
+    if (!el) return;
+    let t = currentCity || '';
+    if (weatherData && lastWeatherOk) {
+      const age = Math.floor((Date.now() - lastWeatherOk) / 60000);
+      if (age >= 40) t += (t ? '  ·  ' : '') + 'updated ' + fmtAge(age) + ' ago';
+    }
+    if (el.textContent !== t) el.textContent = t;
+  }
+
+  function checkFreshness() {
+    if (weatherData && lastWeatherOk && Date.now() - lastWeatherOk > MAX_STALE_MS) {
+      weatherData = null;
+      document.getElementById('weatherSection').innerHTML =
+        `<div class="weather-error">Weather unavailable</div>`;
+    }
+    updateStatusLabel();
+    renderAlert();
+  }
+
+  // ─── Rain / thunderstorm heads-up ─────────────────────────────────────────
+  const STORM_CODES = [95, 96, 99];
+  const RAIN_CODES  = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82];
+
+  async function fetchAlerts(lat, lon) {
+    try {
+      const base = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+        + `&timezone=auto&forecast_days=2`;
+      // 15-minute data where available (e.g. North America); otherwise hourly
+      let res = await fetch(base + `&minutely_15=weather_code,precipitation&hourly=weather_code`);
+      if (!res.ok) res = await fetch(base + `&hourly=weather_code`);
+      if (!res.ok) throw new Error('alert http ' + res.status);
+      const d = await res.json();
+
+      const offMs = (d.utc_offset_seconds || 0) * 1000;
+      const useM = d.minutely_15 && d.minutely_15.time && d.minutely_15.weather_code;
+      const series = useM ? d.minutely_15 : d.hourly;
+      if (!series || !series.time) throw new Error('no series');
+      const slotMs = useM ? 15 * 60000 : 60 * 60000;
+      const nowMs = Date.now();
+
+      let storm = null, rain = null, rainNow = false;
+      for (let i = 0; i < series.time.length; i++) {
+        const startUtc = Date.parse(series.time[i] + 'Z') - offMs;
+        if (startUtc + slotMs < nowMs) continue;              // slot already over
+        if (startUtc > nowMs + 3 * 3600 * 1000) break;        // look ahead 3 hours
+        const code = series.weather_code[i];
+        const precip = useM && series.precipitation ? series.precipitation[i] : 0;
+        const isRain = RAIN_CODES.includes(code) || precip >= 0.2;
+        if (STORM_CODES.includes(code)) { storm = Math.max(startUtc, nowMs); break; }
+        if (isRain) {
+          if (startUtc <= nowMs) rainNow = true;              // already raining
+          else if (!rain && !rainNow) rain = startUtc;
+        }
+      }
+
+      if (storm !== null)      alertState = { kind: 'storm', eventUtcMs: storm, fetchedAt: nowMs };
+      else if (rain !== null)  alertState = { kind: 'rain',  eventUtcMs: rain,  fetchedAt: nowMs };
+      else                     alertState = null;
+      renderAlert();
+    } catch (e) {
+      // keep whatever we had; renderAlert() hides it once it is too old to trust
+    }
+  }
+
+  function formatEta(min) {
+    if (min < 60) return `${Math.max(5, Math.round(min / 5) * 5)} min`;
+    let h = Math.floor(min / 60), m = Math.round((min % 60) / 15) * 15;
+    if (m === 60) { h += 1; m = 0; }
+    return m ? `${h} hr ${m} min` : `${h} hr`;
+  }
+
+  function renderAlert() {
+    const el = document.getElementById('alertBanner');
+    if (!el) return;
+    let text = '', kind = '';
+    const fresh = alertState && weatherData && (Date.now() - alertState.fetchedAt) < 45 * 60000;
+    if (fresh) {
+      const eta = (alertState.eventUtcMs - Date.now()) / 60000;
+      if (alertState.kind === 'storm') {
+        kind = 'storm';
+        text = eta <= 2 ? '⛈ Thunderstorm activity now'
+                        : `⛈ Thunderstorms possible in ~${formatEta(eta)}`;
+      } else if (eta > 2) {
+        kind = 'rain';
+        text = `🌧 Rain expected in ~${formatEta(eta)}`;
+      }
+    }
+    if (text !== lastAlertText) {
+      lastAlertText = text;
+      el.textContent = text;
+      el.className = text ? `alert-banner show ${kind}` : 'alert-banner';
+    }
+  }
+
+  // Check for approaching rain/storms every 10 minutes
+  setInterval(() => { if (currentLat !== null) fetchAlerts(currentLat, currentLon); }, 10 * 60 * 1000);
+
+  document.getElementById('weatherSection').addEventListener('click', e => {
+    if (e.target.closest('#weatherCurrent')) openRadar();
+  });
+
+  // ─── Location lookup (city name or ZIP, works internationally) ───────────
+  async function lookupPlace(query) {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`);
+    const d = await res.json();
+    if (!d.length) throw new Error('Place not found');
+    return { lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon), name: d[0].display_name.split(',')[0] };
+  }
+
+  // ─── Location prompt ──────────────────────────────────────────────────────
+  function showZipPrompt(errorMsg) {
+    const old = document.getElementById('zipOverlay');
+    if (old) old.remove();
+
+    const btnStyle = `border-radius:10px;padding:0.5rem 1.2rem;font-size:0.78rem;
+      letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;font-family:'DM Sans',sans-serif;border:1px solid`;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'zipOverlay';
+    overlay.style.cssText = `
+      position:fixed;inset:0;background:rgba(10,12,16,0.92);display:flex;
+      flex-direction:column;align-items:center;justify-content:center;
+      gap:1.2rem;z-index:100;font-family:'DM Sans',sans-serif;
+    `;
+    overlay.innerHTML = `
+      <div style="color:#9ca3af;font-size:0.8rem;letter-spacing:0.12em;text-transform:uppercase;">
+        Enter a city or ZIP code for weather
+      </div>
+      ${errorMsg ? `<div style="color:#f87171;font-size:0.75rem;letter-spacing:0.08em;">${errorMsg}</div>` : ''}
+      <div style="display:flex;gap:0.6rem;align-items:center;">
+        <input id="zipInput" type="text" inputmode="text"
+          placeholder="Key West or 33040"
+          style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);
+                 border-radius:10px;padding:0.6rem 1rem;color:#e8eaf0;font-size:1.1rem;
+                 font-family:'Outfit',sans-serif;font-weight:200;letter-spacing:0.05em;
+                 width:200px;text-align:center;outline:none;"
+        />
+        <button id="zipSubmit"
+          style="background:rgba(74,158,255,0.15);border:1px solid rgba(74,158,255,0.3);
+                 border-radius:10px;padding:0.6rem 1.2rem;color:#4a9eff;font-size:0.85rem;
+                 letter-spacing:0.08em;cursor:pointer;font-family:'DM Sans',sans-serif;">
+          GO
+        </button>
+      </div>
+      <button id="useLocationBtn"
+        style="${btnStyle} rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:#9ca3af;">
+        📍 Try My Location Again
+      </button>
+      <button id="skipBtn"
+        style="${btnStyle} rgba(255,255,255,0.06);background:transparent;color:rgba(107,114,128,0.5);">
+        Skip — Just Show the Clock
+      </button>
+      <div style="color:rgba(107,114,128,0.4);font-size:0.65rem;letter-spacing:0.06em;">
+        City name works anywhere in the world
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', e => e.stopPropagation());
+
+    const input = document.getElementById('zipInput');
+    const btn = document.getElementById('zipSubmit');
+    input.focus();
+
+    async function submitPlace() {
+      const query = input.value.trim();
+      if (!query) { input.style.borderColor = '#f87171'; return; }
+      btn.textContent = '...';
+      try {
+        const loc = await lookupPlace(query);
+        localStorage.setItem('nightstand_zip', query);
+        localStorage.removeItem('nightstand_city_gps');
+        localStorage.setItem('nightstand_city', loc.name);
+        overlay.remove();
+        await fetchWeather(loc.lat, loc.lon, loc.name);
+        startWeatherRefresh(() => fetchWeather(loc.lat, loc.lon, loc.name));
+      } catch (e) {
+        overlay.remove();
+        showZipPrompt('Location not found — try a different city or ZIP');
+      }
+    }
+
+    btn.addEventListener('click', submitPlace);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') submitPlace(); });
+
+    // Try GPS again
+    document.getElementById('useLocationBtn').addEventListener('click', () => {
+      localStorage.removeItem('nightstand_zip');
+      localStorage.removeItem('nightstand_city');
+      overlay.remove();
+      useGPS();
+    });
+
+    // Skip — just show the clock, no weather
+    document.getElementById('skipBtn').addEventListener('click', () => {
+      overlay.remove();
+      document.getElementById('weatherSection').innerHTML =
+        `<div class="weather-error">Weather unavailable</div>`;
+      currentCity = '';
+      document.getElementById('locationLabel').textContent = '';
+    });
+  }
+
+  // ─── GPS location ─────────────────────────────────────────────────────────
+  function useGPS() {
+    if (!navigator.geolocation) { useSavedPlace('Geolocation not supported'); return; }
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        // Location works again, so a typed-in city is no longer needed
+        localStorage.removeItem('nightstand_zip');
+        localStorage.removeItem('nightstand_city');
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+          const d = await res.json();
+          const city = d.address?.city || d.address?.town || d.address?.village || '';
+          await fetchWeather(lat, lon, city);
+          startWeatherRefresh(() => fetchWeather(lat, lon, city));
+        } catch {
+          await fetchWeather(lat, lon, '');
+          startWeatherRefresh(() => fetchWeather(lat, lon, ''));
+        }
+      },
+      () => useSavedPlace('Location not available — please enter a city or ZIP'),
+      { timeout: 6000 }
+    );
+  }
+
+  // Location failed: use the last typed-in city if there is one, otherwise ask
+  async function useSavedPlace(errorMsg) {
+    const savedZip = localStorage.getItem('nightstand_zip');
+    const savedCity = localStorage.getItem('nightstand_city');
+    if (savedZip) {
+      try {
+        const loc = await lookupPlace(savedZip);
+        await fetchWeather(loc.lat, loc.lon, savedCity || loc.name);
+        startWeatherRefresh(() => fetchWeather(loc.lat, loc.lon, savedCity || loc.name));
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    showZipPrompt(errorMsg);
+  }
+
+  // Small "change location" button
+  const changeBtn = document.createElement('div');
+  changeBtn.textContent = 'change location';
+  changeBtn.style.cssText = `
+    position:fixed;bottom:1rem;left:1.5rem;font-size:0.7rem;color:rgba(180,185,200,0.6);
+    letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;z-index:10;
+  `;
+  changeBtn.addEventListener('click', e => { e.stopPropagation(); showZipPrompt(); });
+  document.body.appendChild(changeBtn);
+
+  // ─── Service Worker ───────────────────────────────────────────────────────
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  // ─── Wake Lock (keep screen on) ───────────────────────────────────────────
+  let wakeLock = null;
+
+  async function requestWakeLock() {
+    if ('wakeLock' in navigator) {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+      } catch (e) { /* silently ignore if denied */ }
+    }
+  }
+
+  // Re-acquire wake lock if page becomes visible again (e.g. switching back to app)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') requestWakeLock();
+  });
+
+  requestWakeLock();
+
+  // ─── Startup ──────────────────────────────────────────────────────────────
+  useGPS();
 </script>
 </body>
 </html>
